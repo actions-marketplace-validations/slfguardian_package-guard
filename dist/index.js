@@ -189,7 +189,7 @@ async function postComment(body) {
     }
 
     const head = `### 🛡️ SLF Guardian Package Guard\nChecked **${pkgs.length}** newly added dependenc${pkgs.length === 1 ? "y" : "ies"}.\n\n| verdict | package | notes |\n|---|---|---|\n` + rows.join("\n");
-    const foot = `\n\n<sub>Free supply-chain checks by [SLF Guardian](https://slfguardian.com/api). Get a free API key (50 calls) or a team plan for private repos.</sub>`;
+    const foot = `\n\n<sub>Free supply-chain checks by [SLF Guardian](https://slfguardian.com/api). Free key (50 checks) or [Team plan, $29/mo, 10k checks](https://buy.polar.sh/polar_cl_nvGicOsZUjkHvuWJ5ZRe5IHUa8XXsosIMmpL713ZAEc).</sub>`;
     summary(head + foot);
 
     if (DO_COMMENT && pr) await postComment(head + foot);
@@ -203,7 +203,7 @@ async function postComment(body) {
   } catch (e) {
     if (e.code === 402) {
       warn("SLF Guardian: out of free credits / payment required. Set a valid 'api-key'. Not failing the build.");
-      summary("### 🛡️ SLF Guardian Package Guard\n⚠️ Out of credits — set an `api-key`. Get a free key at https://slfguardian.com/api");
+      summary("### 🛡️ SLF Guardian Package Guard\n⚠️ Out of credits. Get a free key at https://slfguardian.com/api or the Team plan ($29/mo, 10k checks): https://buy.polar.sh/polar_cl_nvGicOsZUjkHvuWJ5ZRe5IHUa8XXsosIMmpL713ZAEc");
       process.exit(0);
     }
     warn("SLF Guardian check could not complete: " + (e.message || e) + ". Not failing the build.");

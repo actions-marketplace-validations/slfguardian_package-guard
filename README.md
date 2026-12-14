@@ -47,8 +47,17 @@ jobs:
 ```
 
 Get a free API key (50 calls) in seconds at **https://slfguardian.com/api**, then add it as a
-repository secret named `SLF_GUARDIAN_API_KEY`. Teams and private repos can top up or move to a
-plan from the same page.
+repository secret named `SLF_GUARDIAN_API_KEY`.
+
+## Pricing
+
+| Plan | Price | Checks |
+|---|---|---|
+| Free | $0 | 50 checks per key, no card |
+| **Team** (private repos, CI at scale) | **$29 / month** | 10,000 checks per month — [subscribe](https://buy.polar.sh/polar_cl_nvGicOsZUjkHvuWJ5ZRe5IHUa8XXsosIMmpL713ZAEc) |
+
+After payment your API key is shown once on the confirmation page. If you already have a free key
+registered with the same e-mail, the monthly checks are added to that key instead.
 
 ## Inputs
 
