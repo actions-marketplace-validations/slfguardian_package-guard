@@ -8,6 +8,9 @@ AI coding assistants (Claude Code, Cursor, Copilot) sometimes invent package nam
 exist. The moment an attacker registers that name, every install becomes a supply-chain attack
 ("slopsquatting"). This Action catches that in CI.
 
+
+**See it live:** [demo pull request](https://github.com/slfguardian/package-guard-demo/pull/1) — two invented packages fail the check, a typosquat and vulnerable pins are flagged for review.
+
 ## What it checks
 
 For every dependency **added** in a PR it calls the SLF Guardian API and reports a verdict:
@@ -40,7 +43,7 @@ jobs:
   package-guard:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0        # the Action needs the PR base commit to diff
       - uses: slfguardian/package-guard@v1
