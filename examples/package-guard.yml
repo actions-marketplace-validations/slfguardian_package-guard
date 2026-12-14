@@ -1,0 +1,21 @@
+name: Dependency guard
+on:
+  pull_request:
+    paths:
+      - "**/package.json"
+      - "**/requirements*.txt"
+      - "**/pyproject.toml"
+      - "**/Pipfile"
+permissions:
+  contents: read
+  pull-requests: write
+jobs:
+  package-guard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: slfguardian/package-guard@v1
+        with:
+          api-key: ${{ secrets.SLF_GUARDIAN_API_KEY }}

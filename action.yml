@@ -1,0 +1,26 @@
+name: "SLF Guardian Package Guard"
+description: "Block hallucinated, typosquatted or vulnerable npm/PyPI packages added in a pull request before they get installed."
+author: "SLF Guardian"
+branding:
+  icon: "shield"
+  color: "blue"
+inputs:
+  api-key:
+    description: "SLF Guardian API key (slf_live_...). Get a free one with 50 calls at https://slfguardian.com/api. Store it as a repo secret and pass it here."
+    required: false
+    default: ""
+  fail-on:
+    description: "Lowest verdict that fails the job: block, review, warn, or never. Default: block."
+    required: false
+    default: "block"
+  comment:
+    description: "Post a summary comment on the pull request (true/false). Needs pull-requests: write permission."
+    required: false
+    default: "true"
+  api-base:
+    description: "API base URL. Default: https://slfguardian.com"
+    required: false
+    default: "https://slfguardian.com"
+runs:
+  using: "node20"
+  main: "dist/index.js"
