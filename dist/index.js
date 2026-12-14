@@ -220,7 +220,7 @@ async function postComment(body) {
     }
 
     const head = `### 🛡️ SLF Guardian Package Guard\nChecked **${pkgs.length}** newly added dependenc${pkgs.length === 1 ? "y" : "ies"}.\n\n| verdict | package | notes |\n|---|---|---|\n` + rows.join("\n");
-    const foot = `\n\n<sub>Free supply-chain checks by [SLF Guardian](https://slfguardian.com/api). Free key (50 checks) or [Team plan, $29/mo, 10k checks](https://buy.polar.sh/polar_cl_nvGicOsZUjkHvuWJ5ZRe5IHUa8XXsosIMmpL713ZAEc).</sub>`;
+    const foot = `\n\n<sub>Free supply-chain checks by [SLF Guardian](https://slfguardian.com/api). Free key (500 checks/month) · [Starter, $9/mo, 2k checks](https://buy.polar.sh/polar_cl_HrAM4nYxKI1GIO4cCxioS6yPQVaPfHAQ2UNGB4P5xaC) · [Team, $29/mo, 10k checks](https://buy.polar.sh/polar_cl_nvGicOsZUjkHvuWJ5ZRe5IHUa8XXsosIMmpL713ZAEc).</sub>`;
     summary(head + foot);
 
     if (DO_COMMENT && pr) await postComment(head + foot);

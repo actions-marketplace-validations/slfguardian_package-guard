@@ -51,14 +51,15 @@ jobs:
           api-key: ${{ secrets.SLF_GUARDIAN_API_KEY }}
 ```
 
-Get a free API key (50 calls) in seconds at **https://slfguardian.com/api**, then add it as a
+Get a free API key (500 checks per month) in seconds at **https://slfguardian.com/api**, then add it as a
 repository secret named `SLF_GUARDIAN_API_KEY`.
 
 ## Pricing
 
 | Plan | Price | Checks |
 |---|---|---|
-| Free | $0 | 50 checks per key, no card |
+| Free | $0 | 500 checks per month, renews every month, no card |
+| **Starter** (individuals, small teams) | **$9 / month** | 2,000 checks per month — [subscribe](https://buy.polar.sh/polar_cl_HrAM4nYxKI1GIO4cCxioS6yPQVaPfHAQ2UNGB4P5xaC) |
 | **Team** (private repos, CI at scale) | **$29 / month** | 10,000 checks per month — [subscribe](https://buy.polar.sh/polar_cl_nvGicOsZUjkHvuWJ5ZRe5IHUa8XXsosIMmpL713ZAEc) |
 
 After payment your API key is shown once on the confirmation page. If you already have a free key
