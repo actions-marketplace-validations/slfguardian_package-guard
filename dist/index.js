@@ -4,7 +4,8 @@ const fs = require("fs");
 const cp = require("child_process");
 
 function input(name, def) {
-  const v = process.env["INPUT_" + name.toUpperCase().replace(/-/g, "_")];
+  const key = "INPUT_" + name.toUpperCase().replace(/ /g, "_");
+  const v = process.env[key] !== undefined ? process.env[key] : process.env[key.replace(/-/g, "_")];
   return v === undefined || v === "" ? def : v;
 }
 function out(line) { process.stdout.write(line + "\n"); }
