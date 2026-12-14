@@ -17,6 +17,10 @@ inputs:
     description: "Post a summary comment on the pull request (true/false). Needs pull-requests: write permission."
     required: false
     default: "true"
+  github-token:
+    description: "Token used to post the PR comment. Default: the workflow's GITHUB_TOKEN."
+    required: false
+    default: "${{ github.token }}"
   api-base:
     description: "API base URL. Default: https://slfguardian.com"
     required: false

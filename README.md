@@ -1,8 +1,8 @@
 # SLF Guardian Package Guard
 
 A GitHub Action that checks **newly added npm and PyPI dependencies** in a pull request and
-**blocks the merge** when a dependency is hallucinated, typosquatted, deprecated/yanked, or
-carries a known vulnerability — before it ever gets installed.
+**fails the check** when a dependency does not exist in the registry (hallucinated by an AI
+assistant), and flags typosquats, known vulnerabilities and deprecated releases — before anything gets installed.
 
 AI coding assistants (Claude Code, Cursor, Copilot) sometimes invent package names that do not
 exist. The moment an attacker registers that name, every install becomes a supply-chain attack
@@ -12,10 +12,12 @@ exist. The moment an attacker registers that name, every install becomes a suppl
 
 For every dependency **added** in a PR it calls the SLF Guardian API and reports a verdict:
 
-- `block` — the package does not exist in the registry (hallucinated / typosquat), or is otherwise unsafe to install
-- `review` / `warn` — known vulnerabilities (OSV/CVE), deprecated/yanked releases, suspicious install scripts, maintainer/age anomalies, near-miss of a popular name
+- `block` — the package does not exist in the registry (hallucinated name). Fails the job by default.
+- `review` — likely typosquat of a popular package (`expresss`, `lodahs`), a pinned version with known vulnerabilities, or a version that does not exist
+- `warn` — deprecated releases, advisories on unpinned packages, almost-unused packages
 - `pass` — looks fine
 
+Set `fail-on: review` to also fail on typosquats and vulnerable pinned versions.
 It reads added lines in `package.json`, `requirements*.txt`, `pyproject.toml` and `Pipfile`.
 
 ## Quick start
@@ -63,16 +65,18 @@ registered with the same e-mail, the monthly checks are added to that key instea
 
 | Input | Default | Description |
 |---|---|---|
-| `api-key` | `""` | Your SLF Guardian API key. Without one, free x402 credits are used and the job never fails on billing. |
+| `api-key` | `""` | Your SLF Guardian API key. Without a valid key the Action only prints a warning; it never fails your build on billing. |
 | `fail-on` | `block` | Lowest verdict that fails the job: `block`, `review`, `warn`, or `never`. |
-| `comment` | `true` | Post a summary comment on the PR (needs `pull-requests: write`). |
+| `comment` | `true` | Post (and update) one summary comment on the PR (needs `pull-requests: write`). |
+| `github-token` | `${{ github.token }}` | Token used for the PR comment. |
 | `api-base` | `https://slfguardian.com` | API base URL. |
 
 ## Notes
 
 - The Action never fails your build on its own errors (network, out of credits); it only fails on
   dependency verdicts at or above `fail-on`.
-- Only **added** dependencies are checked, so existing dependencies do not slow your PRs down.
+- Only dependencies that are **new or changed version** in the PR are checked; existing ones are skipped.
+- One batch of up to 20 packages uses 1 check.
 
 ---
 

@@ -34,17 +34,49 @@ function readEvent() {
   try { return JSON.parse(fs.readFileSync(p, "utf8")); } catch (e) { return {}; }
 }
 
-// Collect added lines per changed manifest in the PR diff.
+// Changed manifests with their base and head contents.
 function changedManifests(baseSha, headSha) {
   const files = sh(`git diff --name-only ${baseSha} ${headSha}`).split("\n").map(s => s.trim()).filter(Boolean);
   const wanted = files.filter(f => /(^|\/)(package\.json|requirements[\w.-]*\.txt|pyproject\.toml|Pipfile)$/.test(f));
-  const result = [];
-  for (const f of wanted) {
-    const diff = sh(`git diff --unified=0 ${baseSha} ${headSha} -- "${f}"`);
-    const added = diff.split("\n").filter(l => l.startsWith("+") && !l.startsWith("+++")).map(l => l.slice(1));
-    result.push({ file: f, added });
+  return wanted.map(f => ({
+    file: f,
+    base: sh(`git show "${baseSha}:${f}"`),
+    head: sh(`git show "${headSha}:${f}"`)
+  }));
+}
+
+const NPM_DEP_KEYS = ["dependencies", "devDependencies", "optionalDependencies", "peerDependencies"];
+function pkgsFromPackageJsonText(text) {
+  let j;
+  try { j = JSON.parse(text || "{}"); } catch (e) { return pkgsFromPackageJson((text || "").split("\n")); }
+  const pkgs = [];
+  for (const k of NPM_DEP_KEYS) {
+    const deps = j && typeof j[k] === "object" && j[k] ? j[k] : {};
+    for (const [name, spec0] of Object.entries(deps)) {
+      const spec = String(spec0 || "");
+      if (/^(https?:|git\+|git:|file:|workspace:|link:|npm:|github:|[\w.-]+\/[\w.-]+#?)/.test(spec)) continue;
+      const version = spec.replace(/^[\^~>=<\s]+/, "").split(/\s|\|/)[0];
+      pkgs.push({ ecosystem: "npm", name, version: /^\d/.test(version) ? version : undefined });
+    }
   }
-  return result;
+  return pkgs;
+}
+
+function parseManifest(file, text) {
+  if (/package\.json$/.test(file)) return pkgsFromPackageJsonText(text);
+  const lines = (text || "").split("\n");
+  if (/requirements[\w.-]*\.txt$/.test(file)) return pkgsFromRequirements(lines);
+  return pkgsFromPyproject(lines);
+}
+
+// Dependencies that are new in head, or whose version changed.
+function newDeps(m) {
+  const before = new Map();
+  for (const p of parseManifest(m.file, m.base)) before.set(p.ecosystem + ":" + p.name.toLowerCase(), p.version || "");
+  return parseManifest(m.file, m.head).filter(p => {
+    const k = p.ecosystem + ":" + p.name.toLowerCase();
+    return !before.has(k) || before.get(k) !== (p.version || "");
+  });
 }
 
 const NPM_META = new Set(["name","version","description","main","module","types","license","author","homepage","repository","bugs","type","private","scripts","engines","bin","exports","keywords","files","packageManager","sideEffects","browser","funding","workspaces"]);
@@ -127,18 +159,20 @@ async function checkBatch(pkgs) {
   return [j];
 }
 
+const MARKER = "<!-- slf-package-guard -->";
 async function postComment(body) {
-  const token = process.env.GITHUB_TOKEN || process.env.INPUT_GITHUB_TOKEN;
-  const ev = readEvent();
-  const pr = ev.pull_request;
+  const token = input("github-token", "") || process.env.GITHUB_TOKEN;
+  const pr = readEvent().pull_request;
   const repo = process.env.GITHUB_REPOSITORY;
   if (!token || !pr || !repo) return;
+  const api = process.env.GITHUB_API_URL || "https://api.github.com";
+  const headers = { "authorization": "Bearer " + token, "accept": "application/vnd.github+json", "content-type": "application/json", "user-agent": "slf-package-guard" };
   try {
-    await fetch(`https://api.github.com/repos/${repo}/issues/${pr.number}/comments`, {
-      method: "POST",
-      headers: { "authorization": "Bearer " + token, "accept": "application/vnd.github+json", "content-type": "application/json", "user-agent": "slf-package-guard" },
-      body: JSON.stringify({ body })
-    });
+    const list = await (await fetch(`${api}/repos/${repo}/issues/${pr.number}/comments?per_page=100`, { headers })).json();
+    const mine = Array.isArray(list) ? list.find(c => (c.body || "").includes(MARKER)) : null;
+    const url = mine ? `${api}/repos/${repo}/issues/comments/${mine.id}` : `${api}/repos/${repo}/issues/${pr.number}/comments`;
+    const res = await fetch(url, { method: mine ? "PATCH" : "POST", headers, body: JSON.stringify({ body: MARKER + "\n" + body }) });
+    if (!res.ok) warn(`SLF Guardian: could not post PR comment (HTTP ${res.status}). Add 'pull-requests: write' permission.`);
   } catch (e) { /* non-fatal */ }
 }
 
@@ -155,11 +189,7 @@ async function postComment(body) {
 
     const manifests = changedManifests(baseSha, headSha);
     let pkgs = [];
-    for (const m of manifests) {
-      if (/package\.json$/.test(m.file)) pkgs = pkgs.concat(pkgsFromPackageJson(m.added));
-      else if (/requirements[\w.-]*\.txt$/.test(m.file)) pkgs = pkgs.concat(pkgsFromRequirements(m.added));
-      else if (/pyproject\.toml$|Pipfile$/.test(m.file)) pkgs = pkgs.concat(pkgsFromPyproject(m.added));
-    }
+    for (const m of manifests) pkgs = pkgs.concat(newDeps(m));
     pkgs = dedupe(pkgs);
 
     if (pkgs.length === 0) {
