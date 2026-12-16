@@ -21,6 +21,9 @@ const API_BASE = (input("api-base", "https://slfguardian.com")).replace(/\/+$/, 
 const API_KEY = input("api-key", "");
 const FAIL_ON = (input("fail-on", "block")).toLowerCase();
 const DO_COMMENT = (input("comment", "true")).toLowerCase() === "true";
+function escapeHtml(v) {
+  return String(v == null ? "" : v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
 const RANK = { pass: 0, warn: 1, review: 2, block: 3 };
 const FAIL_RANK = FAIL_ON === "never" ? 99 : (RANK[FAIL_ON] ?? 3);
 const SCAN_LOCKFILES = String(input("scan-lockfiles", "true")).toLowerCase() !== "false";
@@ -493,15 +496,15 @@ async function postComment(body) {
       const flagIds = new Set();
       for (const f of (r.flags || [])) {
         flagIds.add(String(f.id));
-        notes.push(f.note);
+        notes.push(escapeHtml(f.note));
       }
       for (const f of (r.findings || [])) {
         if (!f || flagIds.has(String(f.id))) continue;
         const loc = f.file ? " (" + f.file + (f.line ? ":" + f.line : "") + ")" : "";
-        notes.push(String(f.id || "finding") + loc + ": " + String(f.evidence || "").slice(0, 120));
+        notes.push(escapeHtml(String(f.id || "finding") + loc + ": " + String(f.evidence || "").slice(0, 120)));
       }
       if (r.deep_scan === "pending") notes.push("deep scan pending — the engine is analyzing this package; findings (file + line) will appear on the next check");
-      for (const a of (r.advisories || [])) notes.push(a.id + " " + (a.summary || ""));
+      for (const a of (r.advisories || [])) notes.push(escapeHtml(a.id + " " + (a.summary || "")));
       rows.push(`| ${icon} ${v} | \`${r.ecosystem}:${r.name}${r._transitive ? "@" + (r.version || "") + " (transitive)" : ""}\` | ${notes.join("<br>").replace(/\|/g, "\\|").slice(0, 400) || "—"} |`);
       if (v === "block") error(`${r.ecosystem}:${r.name} — ${notes[0] || "blocked"}`);
       else if (v === "review" || v === "warn") warn(`${r.ecosystem}:${r.name} — ${notes[0] || v}`);
