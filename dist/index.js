@@ -23,6 +23,8 @@ const FAIL_ON = (input("fail-on", "block")).toLowerCase();
 const DO_COMMENT = (input("comment", "true")).toLowerCase() === "true";
 const RANK = { pass: 0, warn: 1, review: 2, block: 3 };
 const FAIL_RANK = FAIL_ON === "never" ? 99 : (RANK[FAIL_ON] ?? 3);
+const SCAN_LOCKFILES = String(input("scan-lockfiles", "true")).toLowerCase() !== "false";
+const MAX_TRANSITIVE = Math.max(0, parseInt(input("max-transitive", "200"), 10) || 0);
 
 function sh(cmd) {
   try { return cp.execSync(cmd, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }); }
@@ -141,6 +143,132 @@ function dedupe(pkgs) {
   return list;
 }
 
+// ---------------- Lockfiles and transitive dependencies (Task 7) ----------------
+const LOCKFILE_RE = /(^|\/)(package-lock\.json|yarn\.lock|pnpm-lock\.yaml|poetry\.lock|Pipfile\.lock|uv\.lock)$/;
+
+function pkgsFromPackageLock(text) {
+  const out = [];
+  let j;
+  try { j = JSON.parse(text || "{}"); } catch (e) { return out; }
+  if (j && j.packages && typeof j.packages === "object") { // lockfileVersion 2 / 3
+    for (const [key, meta] of Object.entries(j.packages)) {
+      if (!key || !meta || typeof meta !== "object" || meta.link) continue;
+      const idx = key.lastIndexOf("node_modules/");
+      if (idx < 0) continue;
+      const name = key.slice(idx + "node_modules/".length);
+      if (!name || !meta.version) continue;
+      out.push({ ecosystem: "npm", name, version: String(meta.version) });
+    }
+  } else if (j && j.dependencies && typeof j.dependencies === "object") { // lockfileVersion 1
+    const walk = (deps) => {
+      for (const [name, meta] of Object.entries(deps || {})) {
+        if (meta && meta.version) out.push({ ecosystem: "npm", name, version: String(meta.version) });
+        if (meta && meta.dependencies) walk(meta.dependencies);
+      }
+    };
+    walk(j.dependencies);
+  }
+  return out;
+}
+
+function pkgsFromYarnLock(text) {
+  const out = [];
+  const lines = String(text || "").split("\n");
+  let cur = null;
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (!line.trim() || line.trim().startsWith("#")) continue;
+    if (!/^\s/.test(line) && line.includes(":")) {
+      // header line: "name@range":  or  name@range:
+      let head = line.replace(/:(\s*.*)?$/, "").trim().replace(/^["']|["']$/g, "");
+      const range = head.split(",").map(s => s.trim().replace(/^["']|["']$/g, ""))[0] || "";
+      let at = range.lastIndexOf("@");
+      if (at <= 0) at = range.indexOf("@", 1);
+      let name = at > 0 ? range.slice(0, at) : range;
+      cur = name || null;
+      continue;
+    }
+    if (cur) {
+      const m = line.match(/^\s+version[:\s]+["']?([^"'\s]+)["']?/);
+      if (m) { out.push({ ecosystem: "npm", name: cur, version: m[1] }); cur = null; }
+    }
+  }
+  return out;
+}
+
+function pkgsFromPnpmLock(text) {
+  const out = [];
+  let inDeps = false;
+  for (const line of String(text || "").split("\n")) {
+    if (/^\S/.test(line)) { inDeps = /^(packages|snapshots):/.test(line); continue; }
+    if (!inDeps) continue;
+    const m = line.match(/^\s+(?:\/)?['"]?(@?[^@'"\s:][^'"\s:]*?)@([^'"\s:()]+)['"]?:?\s*$/);
+    if (!m) continue;
+    const name = m[1];
+    const ver = m[2].split("_")[0];
+    if (!name || !/^\d/.test(ver)) continue;
+    out.push({ ecosystem: "npm", name, version: ver });
+  }
+  return out;
+}
+
+function pkgsFromTomlLock(text) { // poetry.lock and uv.lock ([[package]] blocks)
+  const out = [];
+  let cur = null;
+  for (const line of String(text || "").split("\n")) {
+    const t = line.trim();
+    if (t === "[[package]]") { if (cur && cur.name && cur.version) out.push(cur); cur = { ecosystem: "pypi", name: null, version: null }; continue; }
+    if (!cur) continue;
+    const m = t.match(/^name\s*=\s*"([^"]+)"/);
+    if (m) { cur.name = m[1]; continue; }
+    const v = t.match(/^version\s*=\s*"([^"]+)"/);
+    if (v) { cur.version = v[1]; continue; }
+  }
+  if (cur && cur.name && cur.version) out.push(cur);
+  return out;
+}
+
+function pkgsFromPipfileLock(text) {
+  const out = [];
+  let j;
+  try { j = JSON.parse(text || "{}"); } catch (e) { return out; }
+  for (const sec of ["default", "develop"]) {
+    const deps = j && j[sec] && typeof j[sec] === "object" ? j[sec] : {};
+    for (const [name, meta] of Object.entries(deps)) {
+      const v = meta && meta.version ? String(meta.version).replace(/^==/, "") : "";
+      if (name && v) out.push({ ecosystem: "pypi", name, version: v });
+    }
+  }
+  return out;
+}
+
+function lockfileDeps(file, text) {
+  if (/package-lock\.json$/.test(file)) return pkgsFromPackageLock(text);
+  if (/yarn\.lock$/.test(file)) return pkgsFromYarnLock(text);
+  if (/pnpm-lock\.yaml$/.test(file)) return pkgsFromPnpmLock(text);
+  if (/(poetry|uv)\.lock$/.test(file)) return pkgsFromTomlLock(text);
+  if (/Pipfile\.lock$/.test(file)) return pkgsFromPipfileLock(text);
+  return [];
+}
+
+// New or version-changed resolved packages across changed lockfiles.
+function changedLockfileDeps(baseSha, headSha) {
+  const files = sh(`git diff --name-only ${baseSha} ${headSha}`).split("\n").map(s => s.trim()).filter(f => f && LOCKFILE_RE.test(f));
+  const out = [];
+  for (const f of files) {
+    const base = lockfileDeps(f, sh(`git show "${baseSha}:${f}"`));
+    const head = lockfileDeps(f, sh(`git show "${headSha}:${f}"`));
+    const before = new Set(base.map(p => p.ecosystem + ":" + p.name.toLowerCase() + "@" + (p.version || "")));
+    const beforeAny = new Set(base.map(p => p.ecosystem + ":" + p.name.toLowerCase()));
+    for (const p of head) {
+      const k = p.ecosystem + ":" + p.name.toLowerCase();
+      if (!before.has(k + "@" + (p.version || "")) && beforeAny.has(k)) out.push(p); // resolved version changed
+      else if (!beforeAny.has(k)) out.push(p); // newly added transitive package
+    }
+  }
+  return out;
+}
+
 async function checkBatch(pkgs) {
   const headers = { "content-type": "application/json", "user-agent": "slf-package-guard/1.0 (+https://slfguardian.com)" };
   if (API_KEY) headers["authorization"] = "Bearer " + API_KEY;
@@ -193,15 +321,32 @@ async function postComment(body) {
     for (const m of manifests) pkgs = pkgs.concat(newDeps(m));
     pkgs = dedupe(pkgs);
 
-    if (pkgs.length === 0) {
+    // Task 7: transitive packages from changed lockfiles
+    let transitive = [];
+    let transitiveSkipped = 0;
+    if (SCAN_LOCKFILES) {
+      const directKeys = new Set(pkgs.map(p => p.ecosystem + ":" + p.name.toLowerCase() + "@" + (p.version || "")));
+      let tAll = changedLockfileDeps(baseSha, headSha).filter(p => p.name && p.version && !directKeys.has(p.ecosystem + ":" + p.name.toLowerCase() + "@" + p.version));
+      tAll = dedupe(tAll.map(p => ({ ecosystem: p.ecosystem, name: p.name, version: p.version })));
+      if (tAll.length > MAX_TRANSITIVE) { transitiveSkipped = tAll.length - MAX_TRANSITIVE; tAll = tAll.slice(0, MAX_TRANSITIVE); }
+      transitive = tAll.map(p => ({ ...p, _transitive: true }));
+    }
+    const checkList = pkgs.concat(transitive);
+    const trKeys = new Set(transitive.map(p => p.ecosystem + ":" + p.name.toLowerCase()));
+
+    if (checkList.length === 0) {
       notice("SLF Guardian: no new npm/PyPI dependencies added in this change.");
       summary("### 🛡️ SLF Guardian Package Guard\nNo new npm/PyPI dependencies were added in this change.");
       process.exit(0);
     }
 
     let results = [];
-    for (let i = 0; i < pkgs.length; i += 20) {
-      results = results.concat(await checkBatch(pkgs.slice(i, i + 20)));
+    for (let i = 0; i < checkList.length; i += 20) {
+      const part = await checkBatch(checkList.slice(i, i + 20));
+      results = results.concat(part);
+    }
+    for (const r of results) {
+      if (r && trKeys.has(String(r.ecosystem || "npm").toLowerCase() + ":" + String(r.name || "").toLowerCase())) r._transitive = true;
     }
 
     let worst = 0;
@@ -214,12 +359,15 @@ async function postComment(body) {
       if (r.suggestion) notes.push("did you mean **" + r.suggestion + "**?");
       for (const f of (r.flags || [])) notes.push(f.note);
       for (const a of (r.advisories || [])) notes.push(a.id + " " + (a.summary || ""));
-      rows.push(`| ${icon} ${v} | \`${r.ecosystem}:${r.name}\` | ${notes.join("<br>").replace(/\|/g, "\\|").slice(0, 400) || "—"} |`);
+      rows.push(`| ${icon} ${v} | \`${r.ecosystem}:${r.name}${r._transitive ? "@" + (r.version || "") + " (transitive)" : ""}\` | ${notes.join("<br>").replace(/\|/g, "\\|").slice(0, 400) || "—"} |`);
       if (v === "block") error(`${r.ecosystem}:${r.name} — ${notes[0] || "blocked"}`);
       else if (v === "review" || v === "warn") warn(`${r.ecosystem}:${r.name} — ${notes[0] || v}`);
     }
 
-    const head = `### 🛡️ SLF Guardian Package Guard\nChecked **${pkgs.length}** newly added dependenc${pkgs.length === 1 ? "y" : "ies"}.\n\n| verdict | package | notes |\n|---|---|---|\n` + rows.join("\n");
+    const trResults = results.filter(r => r._transitive);
+    const trWarn = trResults.filter(r => String(r.verdict || "pass").toLowerCase() !== "pass").length;
+    const trLine = trResults.length ? `\nAlso checked **${trResults.length}** new transitive package${trResults.length === 1 ? "" : "s"} from lockfiles: ${trWarn === 0 ? "none need review" : trWarn + " need review"}.` + (transitiveSkipped ? ` (${transitiveSkipped} skipped by max-transitive)` : "") : "";
+    const head = `### 🛡️ SLF Guardian Package Guard\nChecked **${pkgs.length}** newly added direct dependenc${pkgs.length === 1 ? "y" : "ies"}.` + trLine + `\n\n| verdict | package | notes |\n|---|---|---|\n` + rows.join("\n");
     const foot = `\n\n<sub>Free supply-chain checks by [SLF Guardian](https://slfguardian.com/api). Free key (500 checks/month) · [Starter, $9/mo, 2k checks](https://buy.polar.sh/polar_cl_HrAM4nYxKI1GIO4cCxioS6yPQVaPfHAQ2UNGB4P5xaC) · [Team, $29/mo, 10k checks](https://buy.polar.sh/polar_cl_nvGicOsZUjkHvuWJ5ZRe5IHUa8XXsosIMmpL713ZAEc).</sub>`;
     summary(head + foot);
 

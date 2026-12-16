@@ -25,6 +25,14 @@ inputs:
     description: "API base URL. Default: https://slfguardian.com"
     required: false
     default: "https://slfguardian.com"
+  scan-lockfiles:
+    description: "Also check new transitive packages from changed lockfiles (package-lock.json, yarn.lock, pnpm-lock.yaml, poetry.lock, Pipfile.lock, uv.lock). Default: true."
+    required: false
+    default: "true"
+  max-transitive:
+    description: "Maximum transitive packages to check per run. Default: 200."
+    required: false
+    default: "200"
 runs:
   using: "node24"
   main: "dist/index.js"
