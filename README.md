@@ -23,6 +23,19 @@ For every dependency **added** in a PR it calls the SLF Guardian API and reports
 Set `fail-on: review` to also fail on typosquats and vulnerable pinned versions.
 It reads added lines in `package.json`, `requirements*.txt`, `pyproject.toml` and `Pipfile`.
 
+## Lockfiles and transitive dependencies
+
+By default (`scan-lockfiles: true`) it also compares lockfiles between the PR base and head and
+checks **only the resolved packages that are new or whose resolved version changed**:
+
+- npm: `package-lock.json` (v1/v2/v3), `yarn.lock` (classic and berry), `pnpm-lock.yaml`
+- PyPI: `poetry.lock`, `Pipfile.lock`, `uv.lock`
+
+Transitive packages are sent with exact versions in the same 20-per-call batches; `max-transitive`
+(default 200) caps how many are checked per run (extra ones are noted in the PR comment). The PR
+comment and step summary add a line like "Also checked 47 new transitive packages from lockfiles: 1 need review"
+and mark transitive rows with `(transitive)`. Set `scan-lockfiles: false` to check only direct manifests.
+
 ## Quick start
 
 ```yaml
@@ -60,7 +73,7 @@ repository secret named `SLF_GUARDIAN_API_KEY`.
 |---|---|---|
 | Free | $0 | 500 checks per month, renews every month, no card |
 | **Starter** (individuals, small teams) | **$9 / month** | 2,000 checks per month — [subscribe](https://buy.polar.sh/polar_cl_HrAM4nYxKI1GIO4cCxioS6yPQVaPfHAQ2UNGB4P5xaC) |
-| **Team** (private repos, CI at scale) | **$29 / month** | 10,000 checks per month — [subscribe](https://buy.polar.sh/polar_cl_nvGicOsZUjkHvuWJ5ZRe5IHUa8XXsosIMmpL713ZAEc) |
+| **Team** (private repos, CI at scale) | **$19 / month** | 10,000 checks per month — [subscribe](https://buy.polar.sh/polar_cl_nvGicOsZUjkHvuWJ5ZRe5IHUa8XXsosIMmpL713ZAEc) |
 
 After payment your API key is shown once on the confirmation page. If you already have a free key
 registered with the same e-mail, the monthly checks are added to that key instead.
@@ -74,6 +87,8 @@ registered with the same e-mail, the monthly checks are added to that key instea
 | `comment` | `true` | Post (and update) one summary comment on the PR (needs `pull-requests: write`). |
 | `github-token` | `${{ github.token }}` | Token used for the PR comment. |
 | `api-base` | `https://slfguardian.com` | API base URL. |
+| `scan-lockfiles` | `true` | Also check new/changed transitive packages from lockfiles. |
+| `max-transitive` | `200` | Maximum transitive packages to check per run. |
 
 ## Notes
 
@@ -86,3 +101,8 @@ registered with the same e-mail, the monthly checks are added to that key instea
 
 Made by [SLF Guardian](https://slfguardian.com). Security checks an AI agent (or your CI) can call
 before it installs a dependency, runs a command or trusts a link.
+
+
+## Supported ecosystems (Task 8)
+
+The action now also scans **Go modules** (`go.mod`, `go.sum`), **Rust crates** (`Cargo.toml`, `Cargo.lock`), **Maven** (`pom.xml`) and **RubyGems** (`Gemfile.lock`) in addition to npm and PyPI. Direct dependencies are checked from manifest changes; lockfile entries (`go.sum`, `Cargo.lock`, `Gemfile.lock`) go through the same `scan-lockfiles` / `max-transitive` flow as npm/PyPI lockfiles.
