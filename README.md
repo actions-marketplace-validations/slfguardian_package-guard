@@ -97,6 +97,10 @@ registered with the same e-mail, the monthly checks are added to that key instea
 - Only dependencies that are **new or changed version** in the PR are checked; existing ones are skipped.
 - One batch of up to 20 packages uses 1 check.
 
+## Terms, privacy and refunds
+
+SLF Guardian is an individual seller; there is no registered company behind it. Paid plans are processed by [Polar](https://polar.sh) as merchant of record. Read the [Terms of Service](https://slfguardian.com/terms), [Privacy Policy](https://slfguardian.com/privacy) and [Refund & Cancellation Policy](https://slfguardian.com/refund) (14-day refund on the first paid charge, cancel any time from the Polar customer portal). Contact: team@slfguardian.com or https://slfguardian.com/contact.
+
 ---
 
 Made by [SLF Guardian](https://slfguardian.com). Security checks an AI agent (or your CI) can call
