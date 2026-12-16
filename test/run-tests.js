@@ -45,6 +45,7 @@ function makeRepo(baseFiles, headFiles) {
 function startMock() {
   const apiCalls = [];
   const comments = [];
+  const state = { status: 0, delayMs: 0 };
   const server = http.createServer((req, res) => {
     let raw = "";
     req.on("data", (c) => { raw += c; });
@@ -53,6 +54,15 @@ function startMock() {
       try { body = JSON.parse(raw || "{}"); } catch (e) {}
       if (req.method === "POST" && req.url === "/v1/package") {
         apiCalls.push(body);
+        if (state.delayMs) {
+          setTimeout(() => { try { res.writeHead(200, { "content-type": "application/json" }); res.end(JSON.stringify({ ok: true, packages: [] })); } catch (e) {} }, state.delayMs);
+          return;
+        }
+        if (state.status) {
+          res.writeHead(state.status, { "content-type": "application/json" });
+          res.end(JSON.stringify({ ok: false, error: state.status === 402 ? "no_credits" : "test_error" }));
+          return;
+        }
         const pkgs = (body && body.packages) || [];
         const packages = pkgs.map((p) => {
           const nm = String(p.name || "");
@@ -81,7 +91,7 @@ function startMock() {
       res.end("{}");
     });
   });
-  return new Promise((resolve) => server.listen(0, "127.0.0.1", () => resolve({ url: "http://127.0.0.1:" + server.address().port, apiCalls, comments, close: () => new Promise((ok) => server.close(ok)) })));
+  return new Promise((resolve) => server.listen(0, "127.0.0.1", () => resolve({ url: "http://127.0.0.1:" + server.address().port, apiCalls, comments, state, close: () => new Promise((ok) => server.close(ok)) })));
 }
 
 function runAction(repo, mock, extraEnv = {}) {
@@ -285,6 +295,77 @@ async function main() {
     assert.strictEqual(r.code, 1, r.stdout + r.stderr); // evil-deep block
     const body = mock.comments[mock.comments.length - 1].body;
     assert.match(body, /deep scan pending/);
+  });
+
+  await test("F14: out of credits (402) -> summary shows $9 Starter and $19 Team, exit 0", async () => {
+    mock.apiCalls.length = 0;
+    mock.state.status = 402;
+    try {
+      const repo = makeRepo(
+        { "package.json": { name: "app", dependencies: {} } },
+        { "package.json": { name: "app", dependencies: { "evil-pkg": "^1.0.0" } } }
+      );
+      const r = await runAction(repo, mock);
+      assert.strictEqual(r.code, 0, r.stdout + r.stderr);
+      assert.match(r.summary, /Out of credits/);
+      assert.match(r.summary, /\$9\/mo/);
+      assert.match(r.summary, /\$19\/mo/);
+      assert.ok(!/\$29/.test(r.summary), "old Team price must not appear");
+    } finally { mock.state.status = 0; }
+  });
+
+  await test("F14: invalid key (401) -> warning, exit 0", async () => {
+    mock.apiCalls.length = 0;
+    mock.state.status = 401;
+    try {
+      const repo = makeRepo(
+        { "package.json": { name: "app", dependencies: {} } },
+        { "package.json": { name: "app", dependencies: { "evil-pkg": "^1.0.0" } } }
+      );
+      const r = await runAction(repo, mock);
+      assert.strictEqual(r.code, 0, r.stdout + r.stderr);
+      assert.match(r.stdout, /rejected/i);
+    } finally { mock.state.status = 0; }
+  });
+
+  await test("F14: server error (500) -> fail-open, exit 0", async () => {
+    mock.apiCalls.length = 0;
+    mock.state.status = 500;
+    try {
+      const repo = makeRepo(
+        { "package.json": { name: "app", dependencies: {} } },
+        { "package.json": { name: "app", dependencies: { "evil-pkg": "^1.0.0" } } }
+      );
+      const r = await runAction(repo, mock);
+      assert.strictEqual(r.code, 0, r.stdout + r.stderr);
+      assert.match(r.stdout, /not failing the build/i);
+    } finally { mock.state.status = 0; }
+  });
+
+  await test("F14: timeout -> fail-open, exit 0", async () => {
+    mock.apiCalls.length = 0;
+    mock.state.delayMs = 2000;
+    try {
+      const repo = makeRepo(
+        { "package.json": { name: "app", dependencies: {} } },
+        { "package.json": { name: "app", dependencies: { "evil-pkg": "^1.0.0" } } }
+      );
+      const r = await runAction(repo, mock, { SLF_API_TIMEOUT_MS: "300" });
+      assert.strictEqual(r.code, 0, r.stdout + r.stderr);
+      assert.match(r.stdout, /not failing the build/i);
+    } finally { mock.state.delayMs = 0; }
+  });
+
+  await test("F14: no api-key -> warning, exit 0, no API call", async () => {
+    mock.apiCalls.length = 0;
+    const repo = makeRepo(
+      { "package.json": { name: "app", dependencies: {} } },
+      { "package.json": { name: "app", dependencies: { "evil-pkg": "^1.0.0" } } }
+    );
+    const r = await runAction(repo, mock, { INPUT_API_KEY: "" });
+    assert.strictEqual(r.code, 0, r.stdout + r.stderr);
+    assert.match(r.stdout, /api-key/i);
+    assert.strictEqual(mock.apiCalls.length, 0);
   });
 
   await mock.close();

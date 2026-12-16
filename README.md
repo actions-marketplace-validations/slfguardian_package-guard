@@ -73,7 +73,7 @@ repository secret named `SLF_GUARDIAN_API_KEY`.
 |---|---|---|
 | Free | $0 | 500 checks per month, renews every month, no card |
 | **Starter** (individuals, small teams) | **$9 / month** | 2,000 checks per month — [subscribe](https://buy.polar.sh/polar_cl_HrAM4nYxKI1GIO4cCxioS6yPQVaPfHAQ2UNGB4P5xaC) |
-| **Team** (private repos, CI at scale) | **$29 / month** | 10,000 checks per month — [subscribe](https://buy.polar.sh/polar_cl_nvGicOsZUjkHvuWJ5ZRe5IHUa8XXsosIMmpL713ZAEc) |
+| **Team** (private repos, CI at scale) | **$19 / month** | 10,000 checks per month — [subscribe](https://buy.polar.sh/polar_cl_nvGicOsZUjkHvuWJ5ZRe5IHUa8XXsosIMmpL713ZAEc) |
 
 After payment your API key is shown once on the confirmation page. If you already have a free key
 registered with the same e-mail, the monthly checks are added to that key instead.

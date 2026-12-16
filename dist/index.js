@@ -28,6 +28,7 @@ const RANK = { pass: 0, warn: 1, review: 2, block: 3 };
 const FAIL_RANK = FAIL_ON === "never" ? 99 : (RANK[FAIL_ON] ?? 3);
 const SCAN_LOCKFILES = String(input("scan-lockfiles", "true")).toLowerCase() !== "false";
 const MAX_TRANSITIVE = Math.max(0, parseInt(input("max-transitive", "200"), 10) || 0);
+const API_TIMEOUT_MS = Math.max(100, parseInt(process.env.SLF_API_TIMEOUT_MS || "30000", 10) || 30000);
 
 function sh(cmd) {
   try { return cp.execSync(cmd, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }); }
@@ -409,7 +410,7 @@ async function checkBatch(pkgs) {
   const headers = { "content-type": "application/json", "user-agent": "slf-package-guard/1.0 (+https://slfguardian.com)" };
   if (API_KEY) headers["authorization"] = "Bearer " + API_KEY;
   const res = await fetch(API_BASE + "/v1/package", {
-    method: "POST", headers, body: JSON.stringify({ packages: pkgs })
+    method: "POST", headers, body: JSON.stringify({ packages: pkgs }), signal: AbortSignal.timeout(API_TIMEOUT_MS)
   });
   if (res.status === 402) {
     const e = new Error("payment_required"); e.code = 402; throw e;
@@ -443,6 +444,10 @@ async function postComment(body) {
 
 (async () => {
   try {
+    if (!API_KEY) {
+      warn("SLF Guardian: 'api-key' is not set; skipping the check. Get a free key (500 checks/month) at https://slfguardian.com/api. Not failing the build.");
+      process.exit(0);
+    }
     const ev = readEvent();
     const pr = ev.pull_request;
     let baseSha, headSha;
@@ -514,7 +519,7 @@ async function postComment(body) {
     const trWarn = trResults.filter(r => String(r.verdict || "pass").toLowerCase() !== "pass").length;
     const trLine = trResults.length ? `\nAlso checked **${trResults.length}** new transitive package${trResults.length === 1 ? "" : "s"} from lockfiles: ${trWarn === 0 ? "none need review" : trWarn + " need review"}.` + (transitiveSkipped ? ` (${transitiveSkipped} skipped by max-transitive)` : "") : "";
     const head = `### 🛡️ SLF Guardian Package Guard\nChecked **${pkgs.length}** newly added direct dependenc${pkgs.length === 1 ? "y" : "ies"}.` + trLine + `\n\n| verdict | package | notes |\n|---|---|---|\n` + rows.join("\n");
-    const foot = `\n\n<sub>Free supply-chain checks by [SLF Guardian](https://slfguardian.com/api). Free key (500 checks/month) · [Starter, $9/mo, 2k checks](https://buy.polar.sh/polar_cl_HrAM4nYxKI1GIO4cCxioS6yPQVaPfHAQ2UNGB4P5xaC) · [Team, $29/mo, 10k checks](https://buy.polar.sh/polar_cl_nvGicOsZUjkHvuWJ5ZRe5IHUa8XXsosIMmpL713ZAEc).</sub>`;
+    const foot = `\n\n<sub>Free supply-chain checks by [SLF Guardian](https://slfguardian.com/api). Free key (500 checks/month) · [Starter, $9/mo, 2k checks](https://buy.polar.sh/polar_cl_HrAM4nYxKI1GIO4cCxioS6yPQVaPfHAQ2UNGB4P5xaC) · [Team, $19/mo, 10k checks](https://buy.polar.sh/polar_cl_nvGicOsZUjkHvuWJ5ZRe5IHUa8XXsosIMmpL713ZAEc).</sub>`;
     summary(head + foot);
 
     if (DO_COMMENT && pr) await postComment(head + foot);
@@ -528,7 +533,15 @@ async function postComment(body) {
   } catch (e) {
     if (e.code === 402) {
       warn("SLF Guardian: out of free credits / payment required. Set a valid 'api-key'. Not failing the build.");
-      summary("### 🛡️ SLF Guardian Package Guard\n⚠️ Out of credits. Get a free key at https://slfguardian.com/api or the Team plan ($29/mo, 10k checks): https://buy.polar.sh/polar_cl_nvGicOsZUjkHvuWJ5ZRe5IHUa8XXsosIMmpL713ZAEc");
+      summary("### 🛡️ SLF Guardian Package Guard\n⚠️ Out of credits. Get a free key at https://slfguardian.com/api (500 checks/month), or upgrade: [Starter, $9/mo, 2k checks](https://buy.polar.sh/polar_cl_HrAM4nYxKI1GIO4cCxioS6yPQVaPfHAQ2UNGB4P5xaC) · [Team, $19/mo, 10k checks](https://buy.polar.sh/polar_cl_nvGicOsZUjkHvuWJ5ZRe5IHUa8XXsosIMmpL713ZAEc).");
+      process.exit(0);
+    }
+    if (e.code === 401 || e.code === 403) {
+      warn("SLF Guardian: API key was rejected (HTTP " + e.code + "). Check the 'api-key' secret. Not failing the build.");
+      process.exit(0);
+    }
+    if (e.code === 429) {
+      warn("SLF Guardian: API rate limit reached (20 calls per minute per key). Try again later. Not failing the build.");
       process.exit(0);
     }
     warn("SLF Guardian check could not complete: " + (e.message || e) + ". Not failing the build.");
