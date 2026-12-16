@@ -490,7 +490,17 @@ async function postComment(body) {
       const icon = v === "block" ? "⛔" : v === "review" ? "🔶" : v === "warn" ? "⚠️" : "✅";
       const notes = [];
       if (r.suggestion) notes.push("did you mean **" + r.suggestion + "**?");
-      for (const f of (r.flags || [])) notes.push(f.note);
+      const flagIds = new Set();
+      for (const f of (r.flags || [])) {
+        flagIds.add(String(f.id));
+        notes.push(f.note);
+      }
+      for (const f of (r.findings || [])) {
+        if (!f || flagIds.has(String(f.id))) continue;
+        const loc = f.file ? " (" + f.file + (f.line ? ":" + f.line : "") + ")" : "";
+        notes.push(String(f.id || "finding") + loc + ": " + String(f.evidence || "").slice(0, 120));
+      }
+      if (r.deep_scan === "pending") notes.push("deep scan pending — the engine is analyzing this package; findings (file + line) will appear on the next check");
       for (const a of (r.advisories || [])) notes.push(a.id + " " + (a.summary || ""));
       rows.push(`| ${icon} ${v} | \`${r.ecosystem}:${r.name}${r._transitive ? "@" + (r.version || "") + " (transitive)" : ""}\` | ${notes.join("<br>").replace(/\|/g, "\\|").slice(0, 400) || "—"} |`);
       if (v === "block") error(`${r.ecosystem}:${r.name} — ${notes[0] || "blocked"}`);

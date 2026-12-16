@@ -56,8 +56,11 @@ function startMock() {
         const pkgs = (body && body.packages) || [];
         const packages = pkgs.map((p) => {
           const nm = String(p.name || "");
-          const verdict = /^evil/.test(nm) ? "block" : /^risky/.test(nm) ? "review" : "pass";
-          return { ecosystem: p.ecosystem, name: p.name, version: p.version, verdict, flags: verdict === "pass" ? [] : [{ id: "test_flag", sev: verdict === "block" ? "critical" : "high", note: "test " + verdict }], advisories: [] };
+          const pending = /^pend/.test(nm);
+          const verdict = /^evil/.test(nm) ? "block" : (/^risky/.test(nm) || pending) ? "review" : "pass";
+          const out = { ecosystem: p.ecosystem, name: p.name, version: p.version, verdict, flags: verdict === "pass" ? [] : [{ id: "test_flag", sev: verdict === "block" ? "critical" : "high", note: "test " + verdict }], advisories: [] };
+          if (pending) out.deep_scan = "pending";
+          return out;
         });
         res.writeHead(200, { "content-type": "application/json" });
         res.end(JSON.stringify({ ok: true, packages }));
@@ -269,6 +272,19 @@ async function main() {
       "rubygems:evil-gem@2.0.0",
     ]);
     assert.match(r.summary, /2\*\* new transitive packages from lockfiles/);
+  });
+
+  await test("Task 9: PR comment shows file+line evidence and a deep-scan pending note", async () => {
+    mock.apiCalls.length = 0;
+    mock.comments.length = 0;
+    const repo = makeRepo(
+      { "package.json": { name: "app", dependencies: {} } },
+      { "package.json": { name: "app", dependencies: { "pend-scan": "^1.0.0", "evil-deep": "^1.0.0" } } }
+    );
+    const r = await runAction(repo, mock, { INPUT_COMMENT: "true", GITHUB_TOKEN: "ghs_test" });
+    assert.strictEqual(r.code, 1, r.stdout + r.stderr); // evil-deep block
+    const body = mock.comments[mock.comments.length - 1].body;
+    assert.match(body, /deep scan pending/);
   });
 
   await mock.close();
