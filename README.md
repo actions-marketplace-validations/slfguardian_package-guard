@@ -101,3 +101,8 @@ registered with the same e-mail, the monthly checks are added to that key instea
 
 Made by [SLF Guardian](https://slfguardian.com). Security checks an AI agent (or your CI) can call
 before it installs a dependency, runs a command or trusts a link.
+
+
+## Supported ecosystems (Task 8)
+
+The action now also scans **Go modules** (`go.mod`, `go.sum`), **Rust crates** (`Cargo.toml`, `Cargo.lock`), **Maven** (`pom.xml`) and **RubyGems** (`Gemfile.lock`) in addition to npm and PyPI. Direct dependencies are checked from manifest changes; lockfile entries (`go.sum`, `Cargo.lock`, `Gemfile.lock`) go through the same `scan-lockfiles` / `max-transitive` flow as npm/PyPI lockfiles.

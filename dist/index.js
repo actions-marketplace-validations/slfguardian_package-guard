@@ -40,7 +40,7 @@ function readEvent() {
 // Changed manifests with their base and head contents.
 function changedManifests(baseSha, headSha) {
   const files = sh(`git diff --name-only ${baseSha} ${headSha}`).split("\n").map(s => s.trim()).filter(Boolean);
-  const wanted = files.filter(f => /(^|\/)(package\.json|requirements[\w.-]*\.txt|pyproject\.toml|Pipfile)$/.test(f));
+  const wanted = files.filter(f => /(^|\/)(package\.json|requirements[\w.-]*\.txt|pyproject\.toml|Pipfile|go\.mod|Cargo\.toml|pom\.xml)$/.test(f));
   return wanted.map(f => ({
     file: f,
     base: sh(`git show "${baseSha}:${f}"`),
@@ -67,6 +67,9 @@ function pkgsFromPackageJsonText(text) {
 
 function parseManifest(file, text) {
   if (/package\.json$/.test(file)) return pkgsFromPackageJsonText(text);
+  if (/go\.mod$/.test(file)) return pkgsFromGoMod(text);
+  if (/Cargo\.toml$/.test(file)) return pkgsFromCargoToml(text);
+  if (/pom\.xml$/.test(file)) return pkgsFromPomXml(text);
   const lines = (text || "").split("\n");
   if (/requirements[\w.-]*\.txt$/.test(file)) return pkgsFromRequirements(lines);
   return pkgsFromPyproject(lines);
@@ -128,6 +131,133 @@ function pkgsFromPyproject(lines) {
   return pkgs;
 }
 
+// ---------------- Task 8: Go / Rust / Maven / RubyGems manifests ----------------
+function pkgsFromGoMod(text) {
+  const out = [];
+  const seen = new Set();
+  const add = (name, version) => {
+    if (!name || !/^v\d/.test(version || "")) return;
+    const k = name + "@" + version;
+    if (seen.has(k)) return;
+    seen.add(k);
+    out.push({ ecosystem: "go", name, version });
+  };
+  let inBlock = false;
+  for (const raw of String(text || "").split(/\r?\n/)) {
+    const line = raw.replace(/\/\/.*$/, "").trim();
+    if (!line) continue;
+    if (/^require\s*\($/.test(line)) { inBlock = true; continue; }
+    if (inBlock && line === ")") { inBlock = false; continue; }
+    let m = inBlock ? line.match(/^("[^"]+"|\S+)\s+(v\S+)/) : line.match(/^require\s+("[^"]+"|\S+)\s+(v\S+)/);
+    if (m) add(m[1].replace(/^"|"$/g, ""), m[2]);
+  }
+  return out;
+}
+
+function pkgsFromCargoToml(text) {
+  const out = [];
+  const seen = new Set();
+  const add = (name, version) => {
+    if (!name || !version) return;
+    const v = String(version).replace(/^[\^~=]/, "");
+    if (!/\d/.test(v)) return;
+    const k = name + "@" + v;
+    if (seen.has(k)) return;
+    seen.add(k);
+    out.push({ ecosystem: "cargo", name, version: v });
+  };
+  let section = "";
+  for (const raw of String(text || "").split(/\r?\n/)) {
+    const line = raw.replace(/(^|\s)#.*$/, "").trim();
+    if (!line) continue;
+    const sec = line.match(/^\[([^\]]+)\]$/);
+    if (sec) { section = sec[1].trim().toLowerCase(); continue; }
+    if (!/(^|\.)(dependencies|dev-dependencies|build-dependencies)$/.test(section)) continue;
+    let m = line.match(/^([A-Za-z0-9_-]+)\s*=\s*"([^"]+)"/);
+    if (m) { add(m[1], m[2]); continue; }
+    m = line.match(/^([A-Za-z0-9_-]+)\s*=\s*\{([^}]*)\}/);
+    if (m) {
+      const pkg = m[2].match(/package\s*=\s*"([^"]+)"/);
+      const ver = m[2].match(/version\s*=\s*"([^"]+)"/);
+      if (ver) add(pkg ? pkg[1] : m[1], ver[1]);
+    }
+  }
+  return out;
+}
+
+function pkgsFromPomXml(text) {
+  const out = [];
+  const seen = new Set();
+  const clean = String(text || "").replace(/<!--[\s\S]*?-->/g, "");
+  const block = clean.match(/<dependencies>([\s\S]*?)<\/dependencies>/i);
+  if (!block) return out;
+  const re = /<dependency>([\s\S]*?)<\/dependency>/gi;
+  let m;
+  while ((m = re.exec(block[1])) !== null) {
+    const g = m[1].match(/<groupId>\s*([^<]+?)\s*<\/groupId>/i);
+    const a = m[1].match(/<artifactId>\s*([^<]+?)\s*<\/artifactId>/i);
+    const v = m[1].match(/<version>\s*([^<]+?)\s*<\/version>/i);
+    if (!g || !a || !v || /\$\{/.test(v[1])) continue;
+    const name = g[1] + ":" + a[1];
+    const k = name + "@" + v[1];
+    if (seen.has(k)) continue;
+    seen.add(k);
+    out.push({ ecosystem: "maven", name, version: v[1] });
+  }
+  return out;
+}
+
+function pkgsFromGoSum(text) {
+  const out = [];
+  const seen = new Set();
+  for (const raw of String(text || "").split(/\r?\n/)) {
+    const m = raw.trim().match(/^(\S+)\s+(v\S+)\s+h1:/);
+    if (!m) continue;
+    const version = m[2].replace(/\/go\.mod$/, "");
+    const k = m[1] + "@" + version;
+    if (seen.has(k)) continue;
+    seen.add(k);
+    out.push({ ecosystem: "go", name: m[1], version });
+  }
+  return out;
+}
+
+function pkgsFromCargoLock(text) {
+  const out = [];
+  let cur = null;
+  for (const raw of String(text || "").split(/\r?\n/)) {
+    const line = raw.trim();
+    if (line === "[[package]]") { cur = {}; continue; }
+    if (!cur) continue;
+    let m = line.match(/^name\s*=\s*"([^"]+)"/);
+    if (m) { cur.name = m[1]; continue; }
+    m = line.match(/^version\s*=\s*"([^"]+)"/);
+    if (m) {
+      cur.version = m[1];
+      if (cur.name) out.push({ ecosystem: "cargo", name: cur.name, version: cur.version });
+      cur = null;
+    }
+  }
+  return out;
+}
+
+function pkgsFromGemfileLock(text) {
+  const out = [];
+  const seen = new Set();
+  let section = "";
+  for (const raw of String(text || "").split(/\r?\n/)) {
+    if (/^\S/.test(raw)) { section = raw.trim(); continue; }
+    if (!/^GEM\b/i.test(section)) continue;
+    const m = raw.match(/^ {4}([A-Za-z0-9_.-]+) \(([^)\s,]+)/);
+    if (!m) continue;
+    const k = m[1] + "@" + m[2];
+    if (seen.has(k)) continue;
+    seen.add(k);
+    out.push({ ecosystem: "rubygems", name: m[1], version: m[2] });
+  }
+  return out;
+}
+
 function dedupe(pkgs) {
   const seen = new Set();
   const list = [];
@@ -144,7 +274,7 @@ function dedupe(pkgs) {
 }
 
 // ---------------- Lockfiles and transitive dependencies (Task 7) ----------------
-const LOCKFILE_RE = /(^|\/)(package-lock\.json|yarn\.lock|pnpm-lock\.yaml|poetry\.lock|Pipfile\.lock|uv\.lock)$/;
+const LOCKFILE_RE = /(^|\/)(package-lock\.json|yarn\.lock|pnpm-lock\.yaml|poetry\.lock|Pipfile\.lock|uv\.lock|go\.sum|Cargo\.lock|Gemfile\.lock)$/;
 
 function pkgsFromPackageLock(text) {
   const out = [];
@@ -248,6 +378,9 @@ function lockfileDeps(file, text) {
   if (/pnpm-lock\.yaml$/.test(file)) return pkgsFromPnpmLock(text);
   if (/(poetry|uv)\.lock$/.test(file)) return pkgsFromTomlLock(text);
   if (/Pipfile\.lock$/.test(file)) return pkgsFromPipfileLock(text);
+  if (/go\.sum$/.test(file)) return pkgsFromGoSum(text);
+  if (/Cargo\.lock$/.test(file)) return pkgsFromCargoLock(text);
+  if (/Gemfile\.lock$/.test(file)) return pkgsFromGemfileLock(text);
   return [];
 }
 
@@ -335,8 +468,8 @@ async function postComment(body) {
     const trKeys = new Set(transitive.map(p => p.ecosystem + ":" + p.name.toLowerCase()));
 
     if (checkList.length === 0) {
-      notice("SLF Guardian: no new npm/PyPI dependencies added in this change.");
-      summary("### 🛡️ SLF Guardian Package Guard\nNo new npm/PyPI dependencies were added in this change.");
+      notice("SLF Guardian: no new dependencies added in this change.");
+      summary("### 🛡️ SLF Guardian Package Guard\nNo new dependencies were added in this change.");
       process.exit(0);
     }
 

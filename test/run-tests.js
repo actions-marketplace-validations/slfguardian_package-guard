@@ -156,7 +156,7 @@ async function main() {
     const r = await runAction(repo, mock, { "INPUT_SCAN-LOCKFILES": "false" });
     assert.strictEqual(r.code, 0, r.stdout + r.stderr);
     assert.strictEqual(mock.apiCalls.length, 0);
-    assert.match(r.stdout, /no new npm\/PyPI dependencies/);
+    assert.match(r.stdout, /no new dependencies/);
   });
 
   await test("max-transitive caps the number of transitive packages sent", async () => {
@@ -243,6 +243,32 @@ async function main() {
     const body = mock.comments[mock.comments.length - 1].body;
     assert.match(body, /1\*\* new transitive package from lockfiles/);
     assert.match(body, /new-trans@1\.0\.0 \(transitive\)/);
+  });
+
+  await test("Task 8 ecosystems: go.mod / pom.xml direct + Cargo.lock / Gemfile.lock transitive", async () => {
+    mock.apiCalls.length = 0;
+    const baseGo = "module app\n\ngo 1.22\n\nrequire github.com/google/uuid v1.6.0\n";
+    const headGo = baseGo + "require github.com/gin-gonic/gin v1.9.1\n";
+    const basePom = "<project><dependencies><dependency><groupId>org.slf4j</groupId><artifactId>slf4j-api</artifactId><version>2.0.9</version></dependency></dependencies></project>";
+    const headPom = "<project><dependencies><dependency><groupId>org.slf4j</groupId><artifactId>slf4j-api</artifactId><version>2.0.9</version></dependency><dependency><groupId>com.google.guava</groupId><artifactId>guava</artifactId><version>33.0.0-jre</version></dependency></dependencies></project>";
+    const baseCargo = '[[package]]\nname = "serde"\nversion = "1.0.0"\n';
+    const headCargo = baseCargo + '\n[[package]]\nname = "evil-crate"\nversion = "1.0.0"\n';
+    const baseGem = "GEM\n  specs:\n    rake (13.2.1)\n";
+    const headGem = "GEM\n  specs:\n    rake (13.2.1)\n    evil-gem (2.0.0)\n";
+    const repo = makeRepo(
+      { "go.mod": baseGo, "pom.xml": basePom, "Cargo.lock": baseCargo, "Gemfile.lock": baseGem },
+      { "go.mod": headGo, "pom.xml": headPom, "Cargo.lock": headCargo, "Gemfile.lock": headGem }
+    );
+    const r = await runAction(repo, mock);
+    assert.strictEqual(r.code, 1, r.stdout + r.stderr); // evil-crate / evil-gem block
+    const sent = sentPackages(mock).sort();
+    assert.deepStrictEqual(sent, [
+      "cargo:evil-crate@1.0.0",
+      "go:github.com/gin-gonic/gin@v1.9.1",
+      "maven:com.google.guava:guava@33.0.0-jre",
+      "rubygems:evil-gem@2.0.0",
+    ]);
+    assert.match(r.summary, /2\*\* new transitive packages from lockfiles/);
   });
 
   await mock.close();
