@@ -6,7 +6,7 @@ branding:
   color: "blue"
 inputs:
   api-key:
-    description: "SLF Guardian API key (slf_live_...). Get a free key with 500 checks/month at https://slfguardian.com/api. Store it as a repo secret and pass it here."
+    description: "SLF Guardian API key (slf_live_...). Get a free key with 500 checks/month at https://slfguardian.com/package-guard. Store it as a repo secret and pass it here."
     required: false
     default: ""
   fail-on:
