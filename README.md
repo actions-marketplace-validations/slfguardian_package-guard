@@ -107,6 +107,6 @@ Made by [SLF Guardian](https://slfguardian.com). Security checks an AI agent (or
 before it installs a dependency, runs a command or trusts a link.
 
 
-## Supported ecosystems (Task 8)
+## Supported ecosystems
 
 The action now also scans **Go modules** (`go.mod`, `go.sum`), **Rust crates** (`Cargo.toml`, `Cargo.lock`), **Maven** (`pom.xml`) and **RubyGems** (`Gemfile.lock`) in addition to npm and PyPI. Direct dependencies are checked from manifest changes; lockfile entries (`go.sum`, `Cargo.lock`, `Gemfile.lock`) go through the same `scan-lockfiles` / `max-transitive` flow as npm/PyPI lockfiles.
