@@ -21,7 +21,7 @@ For every dependency **added or changed** in a PR it calls the Package Guard API
 - `pass` — looks fine
 
 Set `fail-on: review` to also fail on typosquats and vulnerable pinned versions.
-It reads added lines in `package.json`, `requirements*.txt`, `pyproject.toml`, `Pipfile`, `go.mod`, `Cargo.toml`, `pom.xml` and `Gemfile.lock`.
+It reads added lines in `package.json`, `requirements*.txt`, `pyproject.toml`, `Pipfile`, `go.mod`, `Cargo.toml` and `pom.xml`; `Gemfile.lock` is checked through the lockfile scan (on by default).
 
 ## Supported ecosystems
 

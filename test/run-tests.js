@@ -368,6 +368,16 @@ async function main() {
     assert.strictEqual(mock.apiCalls.length, 0);
   });
 
+  await test("Pipfile parser: checks direct packages and ignores [requires]/[source]", async () => {
+    mock.apiCalls.length = 0;
+    const basePipfile = "[[source]]\nurl = \"https://pypi.org/simple\"\nverify_ssl = true\nname = \"pypi\"\n\n[packages]\nrequests = \"==2.31.0\"\n\n[requires]\npython_version = \"3.11\"\n";
+    const headPipfile = "[[source]]\nurl = \"https://pypi.org/simple\"\nverify_ssl = true\nname = \"pypi\"\n\n[packages]\nrequests = \"==2.31.0\"\nflask = \"==3.0.0\"\n\n[dev-packages]\npytest = \"==8.0.0\"\n\n[requires]\npython_version = \"3.12\"\n";
+    const repo = makeRepo({ "package.json": { name: "app" }, "Pipfile": basePipfile }, { "package.json": { name: "app" }, "Pipfile": headPipfile });
+    const r = await runAction(repo, mock);
+    assert.strictEqual(r.code, 0, r.stdout + r.stderr + r.summary);
+    assert.deepStrictEqual(sentPackages(mock).sort(), ["pypi:flask@3.0.0", "pypi:pytest@8.0.0"]);
+  });
+
   await mock.close();
   console.log(failures === 0 ? "\nall action tests passed" : `\n${failures} test(s) failed`);
   process.exit(failures === 0 ? 0 : 1);

@@ -74,6 +74,7 @@ function parseManifest(file, text) {
   if (/go\.mod$/.test(file)) return pkgsFromGoMod(text);
   if (/Cargo\.toml$/.test(file)) return pkgsFromCargoToml(text);
   if (/pom\.xml$/.test(file)) return pkgsFromPomXml(text);
+  if (/Pipfile$/.test(file)) return pkgsFromPipfile(text);
   const lines = (text || "").split("\n");
   if (/requirements[\w.-]*\.txt$/.test(file)) return pkgsFromRequirements(lines);
   return pkgsFromPyproject(lines);
@@ -116,6 +117,27 @@ function pkgsFromRequirements(lines) {
     if (m) pkgs.push({ ecosystem: "pypi", name: m[1], version: m[2] });
   }
   return pkgs;
+}
+
+function pkgsFromPipfile(text) {
+  const out = [];
+  const seen = new Set();
+  let section = "";
+  for (const raw of String(text || "").split(/\r?\n/)) {
+    const line = raw.replace(/#.*$/, "").trim();
+    if (!line) continue;
+    const sec = line.match(/^\[([^\]]+)\]$/);
+    if (sec) { section = sec[1].trim().toLowerCase(); continue; }
+    if (section !== "packages" && section !== "dev-packages") continue;
+    const m = line.match(/^"?([A-Za-z0-9._-]+)"?\s*=\s*"([^"]*)"/);
+    if (!m) continue;
+    const v = (m[2] || "").replace(/^==/, "").replace(/^[\^~>=<\s]+/, "");
+    const k = m[1].toLowerCase();
+    if (seen.has(k)) continue;
+    seen.add(k);
+    out.push({ ecosystem: "pypi", name: m[1], version: /^\d/.test(v) ? v : undefined });
+  }
+  return out;
 }
 
 function pkgsFromPyproject(lines) {

@@ -1,5 +1,5 @@
 name: "SLF Guardian Package Guard"
-description: "Block hallucinated, typosquatted or vulnerable npm/PyPI packages added in a pull request before they get installed."
+description: "Check newly added or changed npm, PyPI, Go, Rust, Maven and RubyGems dependencies in a pull request before they get installed."
 author: "SLF Guardian"
 branding:
   icon: "shield"
@@ -26,7 +26,7 @@ inputs:
     required: false
     default: "https://slfguardian.com"
   scan-lockfiles:
-    description: "Also check new transitive packages from changed lockfiles (package-lock.json, yarn.lock, pnpm-lock.yaml, poetry.lock, Pipfile.lock, uv.lock). Default: true."
+    description: "Also check new transitive packages from changed lockfiles (package-lock.json, yarn.lock, pnpm-lock.yaml, poetry.lock, Pipfile.lock, uv.lock, go.sum, Cargo.lock, Gemfile.lock). Default: true."
     required: false
     default: "true"
   max-transitive:
