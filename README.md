@@ -1,27 +1,31 @@
 # SLF Guardian Package Guard
 
-A GitHub Action that checks **newly added npm and PyPI dependencies** in a pull request and
-**fails the check** when a dependency does not exist in the registry (hallucinated by an AI
+A GitHub Action that checks **newly added or changed npm, PyPI, Go, Rust, Maven and RubyGems dependencies** in a pull request and
+**fails the check** when a dependency does not exist in the registry (for example a name invented by a code
 assistant), and flags typosquats, known vulnerabilities and deprecated releases — before anything gets installed.
 
-AI coding assistants (Claude Code, Cursor, Copilot) sometimes invent package names that do not
-exist. The moment an attacker registers that name, every install becomes a supply-chain attack
+Code assistants sometimes invent package names that do not exist. The moment an attacker registers that name, every install becomes a supply-chain attack
 ("slopsquatting"). This Action catches that in CI.
-
 
 **See it live:** [demo pull request](https://github.com/slfguardian/package-guard-demo/pull/1) — two invented packages fail the check, a typosquat and vulnerable pins are flagged for review.
 
+**Product page, plans and CLI:** [slfguardian.com/package-guard](https://slfguardian.com/package-guard)
+
 ## What it checks
 
-For every dependency **added** in a PR it calls the SLF Guardian API and reports a verdict:
+For every dependency **added or changed** in a PR it calls the Package Guard API and reports a verdict:
 
-- `block` — the package does not exist in the registry (hallucinated name). Fails the job by default.
+- `block` — the package does not exist in the registry (invented name), so installing it would run an unknown package. Fails the job by default.
 - `review` — likely typosquat of a popular package (`expresss`, `lodahs`), a pinned version with known vulnerabilities, or a version that does not exist
 - `warn` — deprecated releases, advisories on unpinned packages, almost-unused packages
 - `pass` — looks fine
 
 Set `fail-on: review` to also fail on typosquats and vulnerable pinned versions.
-It reads added lines in `package.json`, `requirements*.txt`, `pyproject.toml` and `Pipfile`.
+It reads added lines in `package.json`, `requirements*.txt`, `pyproject.toml`, `Pipfile`, `go.mod`, `Cargo.toml` and `pom.xml`; `Gemfile.lock` is checked through the lockfile scan (on by default).
+
+## Supported ecosystems
+
+npm, PyPI, Go modules (`go.mod`, `go.sum`), Rust crates (`Cargo.toml`, `Cargo.lock`), Maven (`pom.xml`) and RubyGems (`Gemfile.lock`). Direct dependencies are checked from manifest changes; lockfile entries (`package-lock.json`, `yarn.lock`, `pnpm-lock.yaml`, `poetry.lock`, `Pipfile.lock`, `uv.lock`, `go.sum`, `Cargo.lock`, `Gemfile.lock`) go through the same `scan-lockfiles` / `max-transitive` flow.
 
 ## Lockfiles and transitive dependencies
 
@@ -30,6 +34,7 @@ checks **only the resolved packages that are new or whose resolved version chang
 
 - npm: `package-lock.json` (v1/v2/v3), `yarn.lock` (classic and berry), `pnpm-lock.yaml`
 - PyPI: `poetry.lock`, `Pipfile.lock`, `uv.lock`
+- Go, Rust and RubyGems: `go.sum`, `Cargo.lock`, `Gemfile.lock`
 
 Transitive packages are sent with exact versions in the same 20-per-call batches; `max-transitive`
 (default 200) caps how many are checked per run (extra ones are noted in the PR comment). The PR
@@ -64,7 +69,7 @@ jobs:
           api-key: ${{ secrets.SLF_GUARDIAN_API_KEY }}
 ```
 
-Get a free API key (500 checks per month) in seconds at **https://slfguardian.com/api**, then add it as a
+Get a free API key (500 checks per month) in seconds at **https://slfguardian.com/package-guard** (or `curl -s -X POST https://slfguardian.com/v1/keys`), then add it as a
 repository secret named `SLF_GUARDIAN_API_KEY`.
 
 ## Pricing
@@ -97,12 +102,14 @@ registered with the same e-mail, the monthly checks are added to that key instea
 - Only dependencies that are **new or changed version** in the PR are checked; existing ones are skipped.
 - One batch of up to 20 packages uses 1 check.
 
+## CLI for other CI systems
+
+Use the CLI on GitLab, Bitbucket, Jenkins, CircleCI and pre-commit: [`slf-package-guard` on npm](https://www.npmjs.com/package/slf-package-guard) · [source on GitHub](https://github.com/slfguardian/slf-package-guard).
+
+## Terms, privacy and refunds
+
+SLF Guardian is an individual seller; there is no registered company behind it. Paid plans are processed by [Polar](https://polar.sh) as merchant of record. Read the [Terms of Service](https://slfguardian.com/terms), [Privacy Policy](https://slfguardian.com/privacy) and [Refund & Cancellation Policy](https://slfguardian.com/refund) (14-day refund on the first paid charge, cancel any time from the Polar customer portal). Contact: team@slfguardian.com or https://slfguardian.com/contact.
+
 ---
 
-Made by [SLF Guardian](https://slfguardian.com). Security checks an AI agent (or your CI) can call
-before it installs a dependency, runs a command or trusts a link.
-
-
-## Supported ecosystems (Task 8)
-
-The action now also scans **Go modules** (`go.mod`, `go.sum`), **Rust crates** (`Cargo.toml`, `Cargo.lock`), **Maven** (`pom.xml`) and **RubyGems** (`Gemfile.lock`) in addition to npm and PyPI. Direct dependencies are checked from manifest changes; lockfile entries (`go.sum`, `Cargo.lock`, `Gemfile.lock`) go through the same `scan-lockfiles` / `max-transitive` flow as npm/PyPI lockfiles.
+Made by [SLF Guardian](https://slfguardian.com). Package Guard checks new and changed dependencies in pull requests before they are installed.
