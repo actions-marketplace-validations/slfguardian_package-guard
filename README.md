@@ -11,36 +11,6 @@ Code assistants sometimes invent package names that do not exist. The moment an 
 
 **Product page, plans and CLI:** [slfguardian.com/package-guard](https://slfguardian.com/package-guard)
 
-## What it checks
-
-For every dependency **added or changed** in a PR it calls the Package Guard API and reports a verdict:
-
-- `block` — the package does not exist in the registry (invented name), so installing it would run an unknown package. Fails the job by default.
-- `review` — likely typosquat of a popular package (`expresss`, `lodahs`), a pinned version with known vulnerabilities, or a version that does not exist
-- `warn` — deprecated releases, advisories on unpinned packages, almost-unused packages
-- `pass` — looks fine
-
-Set `fail-on: review` to also fail on typosquats and vulnerable pinned versions.
-It reads added lines in `package.json`, `requirements*.txt`, `pyproject.toml`, `Pipfile`, `go.mod`, `Cargo.toml` and `pom.xml`; `Gemfile.lock` is checked through the lockfile scan (on by default).
-
-## Supported ecosystems
-
-npm, PyPI, Go modules (`go.mod`, `go.sum`), Rust crates (`Cargo.toml`, `Cargo.lock`), Maven (`pom.xml`) and RubyGems (`Gemfile.lock`). Direct dependencies are checked from manifest changes; lockfile entries (`package-lock.json`, `yarn.lock`, `pnpm-lock.yaml`, `poetry.lock`, `Pipfile.lock`, `uv.lock`, `go.sum`, `Cargo.lock`, `Gemfile.lock`) go through the same `scan-lockfiles` / `max-transitive` flow.
-
-## Lockfiles and transitive dependencies
-
-By default (`scan-lockfiles: true`) it also compares lockfiles between the PR base and head and
-checks **only the resolved packages that are new or whose resolved version changed**:
-
-- npm: `package-lock.json` (v1/v2/v3), `yarn.lock` (classic and berry), `pnpm-lock.yaml`
-- PyPI: `poetry.lock`, `Pipfile.lock`, `uv.lock`
-- Go, Rust and RubyGems: `go.sum`, `Cargo.lock`, `Gemfile.lock`
-
-Transitive packages are sent with exact versions in the same 20-per-call batches; `max-transitive`
-(default 200) caps how many are checked per run (extra ones are noted in the PR comment). The PR
-comment and step summary add a line like "Also checked 47 new transitive packages from lockfiles: 1 need review"
-and mark transitive rows with `(transitive)`. Set `scan-lockfiles: false` to check only direct manifests.
-
 ## Quick start
 
 ```yaml
@@ -71,6 +41,36 @@ jobs:
 
 Get a free API key (500 checks per month) in seconds at **https://slfguardian.com/package-guard** (or `curl -s -X POST https://slfguardian.com/v1/keys`), then add it as a
 repository secret named `SLF_GUARDIAN_API_KEY`.
+
+## What it checks
+
+For every dependency **added or changed** in a PR it calls the Package Guard API and reports a verdict:
+
+- `block` — the package does not exist in the registry (invented name), so installing it would run an unknown package. Fails the job by default.
+- `review` — likely typosquat of a popular package (`expresss`, `lodahs`), a pinned version with known vulnerabilities, or a version that does not exist
+- `warn` — deprecated releases, advisories on unpinned packages, almost-unused packages
+- `pass` — looks fine
+
+Set `fail-on: review` to also fail on typosquats and vulnerable pinned versions.
+It reads added lines in `package.json`, `requirements*.txt`, `pyproject.toml`, `Pipfile`, `go.mod`, `Cargo.toml` and `pom.xml`; `Gemfile.lock` is checked through the lockfile scan (on by default).
+
+## Supported ecosystems
+
+npm, PyPI, Go modules (`go.mod`, `go.sum`), Rust crates (`Cargo.toml`, `Cargo.lock`), Maven (`pom.xml`) and RubyGems (`Gemfile.lock`). Direct dependencies are checked from manifest changes; lockfile entries (`package-lock.json`, `yarn.lock`, `pnpm-lock.yaml`, `poetry.lock`, `Pipfile.lock`, `uv.lock`, `go.sum`, `Cargo.lock`, `Gemfile.lock`) go through the same `scan-lockfiles` / `max-transitive` flow.
+
+## Lockfiles and transitive dependencies
+
+By default (`scan-lockfiles: true`) it also compares lockfiles between the PR base and head and
+checks **only the resolved packages that are new or whose resolved version changed**:
+
+- npm: `package-lock.json` (v1/v2/v3), `yarn.lock` (classic and berry), `pnpm-lock.yaml`
+- PyPI: `poetry.lock`, `Pipfile.lock`, `uv.lock`
+- Go, Rust and RubyGems: `go.sum`, `Cargo.lock`, `Gemfile.lock`
+
+Transitive packages are sent with exact versions in the same 20-per-call batches; `max-transitive`
+(default 200) caps how many are checked per run (extra ones are noted in the PR comment). The PR
+comment and step summary add a line like "Also checked 47 new transitive packages from lockfiles: 1 need review"
+and mark transitive rows with `(transitive)`. Set `scan-lockfiles: false` to check only direct manifests.
 
 ## Pricing
 
