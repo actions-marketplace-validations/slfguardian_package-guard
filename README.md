@@ -108,7 +108,7 @@ Use the CLI on GitLab, Bitbucket, Jenkins, CircleCI and pre-commit: [`slf-packag
 
 ## Terms, privacy and refunds
 
-SLF Guardian is an individual seller; there is no registered company behind it. Paid plans are processed by [Polar](https://polar.sh) as merchant of record. Read the [Terms of Service](https://slfguardian.com/terms), [Privacy Policy](https://slfguardian.com/privacy) and [Refund & Cancellation Policy](https://slfguardian.com/refund) (14-day refund on the first paid charge, cancel any time from the Polar customer portal). Contact: team@slfguardian.com or https://slfguardian.com/contact.
+SLF Guardian · [slfguardian.com](https://slfguardian.com) · team@slfguardian.com. Paid plans are processed by [Polar](https://polar.sh) as merchant of record. Read the [Terms of Service](https://slfguardian.com/terms), [Privacy Policy](https://slfguardian.com/privacy) and [Refund & Cancellation Policy](https://slfguardian.com/refund) (14-day refund on the first paid charge, cancel any time from the Polar customer portal). Contact: team@slfguardian.com or https://slfguardian.com/contact.
 
 ---
 
