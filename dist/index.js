@@ -519,7 +519,7 @@ async function postComment(body) {
     const trWarn = trResults.filter(r => String(r.verdict || "pass").toLowerCase() !== "pass").length;
     const trLine = trResults.length ? `\nAlso checked **${trResults.length}** new transitive package${trResults.length === 1 ? "" : "s"} from lockfiles: ${trWarn === 0 ? "none need review" : trWarn + " need review"}.` + (transitiveSkipped ? ` (${transitiveSkipped} skipped by max-transitive)` : "") : "";
     const head = `### 🛡️ SLF Guardian Package Guard\nChecked **${pkgs.length}** newly added direct dependenc${pkgs.length === 1 ? "y" : "ies"}.` + trLine + `\n\n| verdict | package | notes |\n|---|---|---|\n` + rows.join("\n");
-    const foot = `\n\n<sub>Free supply-chain checks by [SLF Guardian](https://slfguardian.com/api). Free key (500 checks/month) · [Starter, $9/mo, 2k checks](https://buy.polar.sh/polar_cl_HrAM4nYxKI1GIO4cCxioS6yPQVaPfHAQ2UNGB4P5xaC) · [Team, $19/mo, 10k checks](mailto:team@slfguardian.com?subject=Package%20Guard%20Team%20plan).</sub>`;
+    const foot = `\n\n<sub>Free supply-chain checks by [SLF Guardian](https://slfguardian.com/api). Free key (500 checks/month) · [Starter, $9/mo, 2k checks](https://buy.polar.sh/polar_cl_HrAM4nYxKI1GIO4cCxioS6yPQVaPfHAQ2UNGB4P5xaC) · [Team, $19/mo, 10k checks](https://buy.polar.sh/polar_cl_nvGicOsZUjkHvuWJ5ZRe5IHUa8XXsosIMmpL713ZAEc).</sub>`;
     summary(head + foot);
 
     if (DO_COMMENT && pr) await postComment(head + foot);
@@ -533,7 +533,7 @@ async function postComment(body) {
   } catch (e) {
     if (e.code === 402) {
       warn("SLF Guardian: out of free credits / payment required. Set a valid 'api-key'. Not failing the build.");
-      summary("### 🛡️ SLF Guardian Package Guard\n⚠️ Out of credits. Get a free key at https://slfguardian.com/api (500 checks/month), or upgrade: [Starter, $9/mo, 2k checks](https://buy.polar.sh/polar_cl_HrAM4nYxKI1GIO4cCxioS6yPQVaPfHAQ2UNGB4P5xaC) · [Team, $19/mo, 10k checks](mailto:team@slfguardian.com?subject=Package%20Guard%20Team%20plan).");
+      summary("### 🛡️ SLF Guardian Package Guard\n⚠️ Out of credits. Get a free key at https://slfguardian.com/api (500 checks/month), or upgrade: [Starter, $9/mo, 2k checks](https://buy.polar.sh/polar_cl_HrAM4nYxKI1GIO4cCxioS6yPQVaPfHAQ2UNGB4P5xaC) · [Team, $19/mo, 10k checks](https://buy.polar.sh/polar_cl_nvGicOsZUjkHvuWJ5ZRe5IHUa8XXsosIMmpL713ZAEc).");
       process.exit(0);
     }
     if (e.code === 401 || e.code === 403) {
