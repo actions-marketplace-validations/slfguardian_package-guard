@@ -80,7 +80,7 @@ and mark transitive rows with `(transitive)`. Set `scan-lockfiles: false` to che
 | **Starter** (individuals, small teams) | **$9 / month** | 2,000 checks per month — [subscribe](https://buy.polar.sh/polar_cl_HrAM4nYxKI1GIO4cCxioS6yPQVaPfHAQ2UNGB4P5xaC) |
 | **Team** (private repos, CI at scale) | **$19 / month** | 10,000 checks per month — [subscribe](https://buy.polar.sh/polar_cl_nvGicOsZUjkHvuWJ5ZRe5IHUa8XXsosIMmpL713ZAEc) |
 
-The same API key and monthly check pool also work with the [SLF Guardian Security API and MCP server](https://slfguardian.com/api) for AI agents.
+One API key can also be used with the [SLF Guardian Security API and MCP server](https://slfguardian.com/api) for AI agents. Each product has its own monthly quota of checks.
 
 After payment your API key is shown once on the confirmation page. If you already have a free key
 registered with the same e-mail, the monthly checks are added to that key instead.
