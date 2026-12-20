@@ -1,5 +1,15 @@
 # SLF Guardian Package Guard
 
+### Add this rule to your agent
+
+```text
+Before installing a package, running a shell or SQL command, delivering code, or opening an untrusted link, call SLF Guardian first and follow its verdict (block = do not proceed).
+```
+
+Paste it into `CLAUDE.md`, `AGENTS.md`, `.cursor/rules`, or `.windsurfrules`. For pull-request dependency checks, use the Action in [Quick start](#quick-start). Free: works without a key (limited daily trial).
+
+![SLF Guardian demo](docs/demo.gif)
+
 A GitHub Action that checks **newly added or changed npm, PyPI, Go, Rust, Maven and RubyGems dependencies** in a pull request and
 **fails the check** when a dependency does not exist in the registry (for example a name invented by a code
 assistant), and flags typosquats, known vulnerabilities and deprecated releases — before anything gets installed.
