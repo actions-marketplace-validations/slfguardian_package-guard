@@ -21,6 +21,12 @@ Code assistants sometimes invent package names that do not exist. The moment an 
 
 **Product page, plans and CLI:** [slfguardian.com/package-guard](https://slfguardian.com/package-guard)
 
+### Use with your agent
+
+- MCP server (hosted, Streamable HTTP): `https://mcp.slfguardian.com/mcp` — Claude Code: `claude mcp add --transport http slf-guardian https://mcp.slfguardian.com/mcp`
+- Add the rule line above to `CLAUDE.md`, `AGENTS.md`, `.cursor/rules` or `.windsurfrules`. Copy-paste blocks for every agent (MCP config + rule line) are in [slf-guardian-mcp/docs/agent-rules.md](https://github.com/slfguardian/slf-guardian-mcp/blob/main/docs/agent-rules.md).
+- Free: 50 keyless calls per IP per day on the hosted MCP endpoint; free key with 500 checks per month: `curl -X POST https://slfguardian.com/v1/keys`.
+
 ## Quick start
 
 ```yaml
