@@ -64,6 +64,10 @@ For every dependency **added or changed** in a PR it calls the Package Guard API
 Set `fail-on: review` to also fail on typosquats and vulnerable pinned versions.
 It reads added lines in `package.json`, `requirements*.txt`, `pyproject.toml`, `Pipfile`, `go.mod`, `Cargo.toml` and `pom.xml`; `Gemfile.lock` is checked through the lockfile scan (on by default).
 
+## Accuracy
+
+Measured on our own corpus (not a guarantee for your repo): the engine flagged **85.7%** of 307 malicious packages (89.2% with `warn` or higher) and produced false positives on **0.33%** of 598 benign packages. The corpus, the harness and every false positive and false negative by name are public: [slfguardian/package-guard-benchmark](https://github.com/slfguardian/package-guard-benchmark).
+
 ## Supported ecosystems
 
 npm, PyPI, Go modules (`go.mod`, `go.sum`), Rust crates (`Cargo.toml`, `Cargo.lock`), Maven (`pom.xml`) and RubyGems (`Gemfile.lock`). Direct dependencies are checked from manifest changes; lockfile entries (`package-lock.json`, `yarn.lock`, `pnpm-lock.yaml`, `poetry.lock`, `Pipfile.lock`, `uv.lock`, `go.sum`, `Cargo.lock`, `Gemfile.lock`) go through the same `scan-lockfiles` / `max-transitive` flow.
