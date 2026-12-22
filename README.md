@@ -26,7 +26,7 @@ Code assistants sometimes invent package names that do not exist. The moment an 
 - MCP server (hosted, Streamable HTTP): `https://mcp.slfguardian.com/mcp` — Claude Code: `claude mcp add --transport http slf-guardian https://mcp.slfguardian.com/mcp`
 - Add the rule line above to `CLAUDE.md`, `AGENTS.md`, `.cursor/rules` or `.windsurfrules`. Copy-paste blocks for every agent (MCP config + rule line) are in [slf-guardian-mcp/docs/agent-rules.md](https://github.com/slfguardian/slf-guardian-mcp/blob/main/docs/agent-rules.md).
 - Make it mandatory with a hook: `npx -y @slfguardian/slf-guardian-mcp@2.2.7 hook claude` (Claude Code; `cursor` and `windsurf` work too). The hook calls `check_package` for npm/PyPI installs and `check_command` for other shell commands, denies on `block`, asks on `review` or an irreversible command and fails open on network error, timeout, 402/429 or no verdict. Configs for Claude Code, Cursor and Windsurf/Devin: [slf-guardian-mcp README](https://github.com/slfguardian/slf-guardian-mcp#enforce-it-with-a-hook-recommended).
-- Free: 50 keyless calls per IP per day on the hosted MCP endpoint; free key with 500 checks per month: `curl -X POST https://slfguardian.com/v1/keys`.
+- Free: without a key, MCP clients that send `MCP-Protocol-Version` or `MCP-Session-Id` (or `X-SLF-Trial: 1`) get 50 keyless `tools/call` checks per IP per day on the hosted MCP endpoint, inside a shared cap of 400 per day and 40 per minute; other keyless `tools/call` requests, and calls after any limit, get HTTP 402 with the x402 payment terms. Free key (500 checks per month, no signup): `POST https://slfguardian.com/v1/keys`.
 
 ## Quick start
 
